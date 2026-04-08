@@ -1,0 +1,419 @@
+<!-- drift — 不是给答案，是帮你放下 -->
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>drift</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0a0a0f;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Georgia', 'Times New Roman', serif;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── Ripples ── */
+    .ripples {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 4s ease;
+    }
+    .ripples.visible {
+      opacity: 1;
+    }
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      animation: rippleExpand 18s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+      transform: scale(0);
+      opacity: 0;
+    }
+    .ripple:nth-child(1) { animation-delay: 0s; }
+    .ripple:nth-child(2) { animation-delay: 4s; }
+    .ripple:nth-child(3) { animation-delay: 8s; }
+    .ripple:nth-child(4) { animation-delay: 12s; }
+
+    @keyframes rippleExpand {
+      0%   { transform: scale(0);   opacity: 0; }
+      10%  { opacity: 1; }
+      80%  { opacity: 0.4; }
+      100% { transform: scale(4.5); opacity: 0; }
+    }
+
+    /* ── Input screen ── */
+    #input-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2.4rem;
+      width: min(520px, 90vw);
+      transition: opacity 1.2s ease;
+    }
+    #input-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #thought-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      color: rgba(255, 255, 255, 0.85);
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-size: 1.4rem;
+      line-height: 1.7;
+      padding: 0.5rem 0 0.6rem;
+      outline: none;
+      text-align: center;
+      caret-color: rgba(255, 255, 255, 0.4);
+      resize: none;
+      min-height: 3.2rem;
+      max-height: 12rem;
+      overflow-y: auto;
+      transition: border-color 0.4s ease;
+    }
+    #thought-input::placeholder {
+      color: rgba(255, 255, 255, 0.22);
+    }
+    #thought-input:focus {
+      border-bottom-color: rgba(255, 255, 255, 0.35);
+    }
+
+    #drift-btn {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.3);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      padding: 0.5rem 1rem;
+      transition: color 0.4s ease;
+      text-transform: lowercase;
+    }
+    #drift-btn:hover {
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    /* ── Drifting text ── */
+    #drift-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    #drifting-text {
+      color: rgba(255, 255, 255, 0.85);
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-size: clamp(1.1rem, 3vw, 1.5rem);
+      line-height: 1.75;
+      text-align: center;
+      max-width: min(560px, 88vw);
+      transform: translateY(0px);
+      filter: blur(0px);
+      letter-spacing: 0em;
+      transition: none;
+      will-change: transform, opacity, filter, letter-spacing;
+    }
+
+    #hint-text {
+      margin-top: 1.6rem;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0);
+      letter-spacing: 0.08em;
+      transition: color 1.8s ease;
+    }
+    #hint-text.visible {
+      color: rgba(255, 255, 255, 0.22);
+    }
+
+    /* ── End state ── */
+    #end-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.6rem;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0s;
+    }
+    #end-screen.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #gone-text {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0);
+      letter-spacing: 0.1em;
+      transition: color 2.5s ease;
+    }
+    #gone-text.visible {
+      color: rgba(255, 255, 255, 0.3);
+    }
+
+    #reset-link {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 0.68rem;
+      color: rgba(255, 255, 255, 0);
+      letter-spacing: 0.12em;
+      text-decoration: none;
+      cursor: pointer;
+      transition: color 2s ease;
+      text-transform: lowercase;
+    }
+    #reset-link.visible {
+      color: rgba(255, 255, 255, 0.2);
+    }
+    #reset-link:hover {
+      color: rgba(255, 255, 255, 0.45);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ripples (always present, shown during drift) -->
+  <div class="ripples" id="ripples">
+    <div class="ripple" style="width: 280px; height: 280px;"></div>
+    <div class="ripple" style="width: 280px; height: 280px;"></div>
+    <div class="ripple" style="width: 280px; height: 280px;"></div>
+    <div class="ripple" style="width: 280px; height: 280px;"></div>
+  </div>
+
+  <!-- Input screen -->
+  <div id="input-screen">
+    <textarea
+      id="thought-input"
+      placeholder="有什么放不下的？"
+      rows="1"
+      autocomplete="off"
+      spellcheck="false"
+    ></textarea>
+    <button id="drift-btn">让它漂走</button>
+  </div>
+
+  <!-- Drift animation screen -->
+  <div id="drift-screen">
+    <div id="drifting-text"></div>
+    <div id="hint-text">你不需要解决它</div>
+  </div>
+
+  <!-- End screen -->
+  <div id="end-screen">
+    <span id="gone-text">它走了</span>
+    <a id="reset-link" role="button" tabindex="0">再来一次</a>
+  </div>
+
+  <script>
+    const input       = document.getElementById('thought-input');
+    const btn         = document.getElementById('drift-btn');
+    const inputScreen = document.getElementById('input-screen');
+    const driftScreen = document.getElementById('drift-screen');
+    const driftingText= document.getElementById('drifting-text');
+    const hintText    = document.getElementById('hint-text');
+    const ripples     = document.getElementById('ripples');
+    const endScreen   = document.getElementById('end-screen');
+    const goneText    = document.getElementById('gone-text');
+    const resetLink   = document.getElementById('reset-link');
+
+    // Auto-grow textarea
+    input.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = input.scrollHeight + 'px';
+    });
+
+    // Submit on Enter (Shift+Enter for newline)
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        startDrift();
+      }
+    });
+
+    btn.addEventListener('click', startDrift);
+
+    resetLink.addEventListener('click', reset);
+    resetLink.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') reset();
+    });
+
+    function ease(t) {
+      // cubic-bezier(0.25, 0.46, 0.45, 0.94) approximation
+      return t < 0.5
+        ? 4 * t * t * t
+        : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    let timers = [];
+    function after(ms, fn) {
+      timers.push(setTimeout(fn, ms));
+    }
+
+    function startDrift() {
+      const text = input.value.trim();
+      if (!text) return;
+
+      // Populate drifting text
+      driftingText.textContent = text;
+      driftingText.style.transform    = 'translateY(0px) skewX(0deg)';
+      driftingText.style.opacity      = '1';
+      driftingText.style.filter       = 'blur(0px)';
+      driftingText.style.letterSpacing= '0em';
+      driftingText.style.transition   = 'none';
+      hintText.classList.remove('visible');
+
+      // Hide input, show drift screen
+      inputScreen.classList.add('hidden');
+      after(1200, () => {
+        inputScreen.style.display = 'none';
+        driftScreen.style.opacity = '1';
+
+        // Phase 1: 0-3s — show text + hint
+        after(800, () => {
+          hintText.classList.add('visible');
+        });
+
+        // Phase 2: 3-8s — start drifting, blur, letter-spacing
+        after(3000, () => {
+          ripples.classList.add('visible');
+          driftingText.style.transition =
+            'transform 5s cubic-bezier(0.25, 0.46, 0.45, 0.94), ' +
+            'opacity 5s cubic-bezier(0.25, 0.46, 0.45, 0.94), ' +
+            'filter 5s cubic-bezier(0.25, 0.46, 0.45, 0.94), ' +
+            'letter-spacing 5s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+          driftingText.style.transform     = 'translateY(-60px) skewX(0deg)';
+          driftingText.style.opacity       = '0.72';
+          driftingText.style.filter        = 'blur(3px)';
+          driftingText.style.letterSpacing = '0.04em';
+        });
+
+        // Phase 3: 8-16s — more blur, skew, opacity drops
+        after(8000, () => {
+          driftingText.style.transition =
+            'transform 8s cubic-bezier(0.25, 0.46, 0.45, 0.94), ' +
+            'opacity 8s cubic-bezier(0.25, 0.46, 0.45, 0.94), ' +
+            'filter 8s cubic-bezier(0.25, 0.46, 0.45, 0.94), ' +
+            'letter-spacing 8s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+          driftingText.style.transform     = 'translateY(-200px) skewX(1.5deg)';
+          driftingText.style.opacity       = '0.3';
+          driftingText.style.filter        = 'blur(8px)';
+          driftingText.style.letterSpacing = '0.1em';
+
+          // Fade hint text
+          hintText.style.transition = 'color 4s ease';
+          hintText.classList.remove('visible');
+        });
+
+        // Phase 4: 16-24s — near invisible, drifting off screen
+        after(16000, () => {
+          driftingText.style.transition =
+            'transform 8s cubic-bezier(0.25, 0.46, 0.45, 0.94), ' +
+            'opacity 8s cubic-bezier(0.25, 0.46, 0.45, 0.94), ' +
+            'filter 8s cubic-bezier(0.25, 0.46, 0.45, 0.94), ' +
+            'letter-spacing 8s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+          driftingText.style.transform     = 'translateY(-520px) skewX(3deg)';
+          driftingText.style.opacity       = '0';
+          driftingText.style.filter        = 'blur(20px)';
+          driftingText.style.letterSpacing = '0.18em';
+        });
+
+        // Phase 5: 24-28s — ripples fade, prepare end
+        after(24000, () => {
+          ripples.style.transition = 'opacity 4s ease';
+          ripples.classList.remove('visible');
+          driftScreen.style.opacity = '0';
+        });
+
+        // End state
+        after(28000, () => {
+          driftScreen.style.opacity = '0';
+          endScreen.classList.add('visible');
+
+          after(400, () => {
+            goneText.classList.add('visible');
+          });
+
+          after(4400, () => {
+            goneText.style.transition = 'color 3s ease';
+            goneText.classList.remove('visible');
+          });
+
+          after(6000, () => {
+            resetLink.classList.add('visible');
+          });
+        });
+      });
+    }
+
+    function reset() {
+      // Clear all pending timers
+      timers.forEach(clearTimeout);
+      timers = [];
+
+      // Reset drifting text
+      driftingText.style.transition   = 'none';
+      driftingText.style.transform    = 'translateY(0px) skewX(0deg)';
+      driftingText.style.opacity      = '1';
+      driftingText.style.filter       = 'blur(0px)';
+      driftingText.style.letterSpacing= '0em';
+
+      // Reset ripples
+      ripples.style.transition = '';
+      ripples.classList.remove('visible');
+
+      // Reset hint
+      hintText.style.transition = '';
+      hintText.classList.remove('visible');
+
+      // Reset end screen
+      endScreen.classList.remove('visible');
+      goneText.style.transition = '';
+      goneText.classList.remove('visible');
+      resetLink.classList.remove('visible');
+
+      // Reset drift screen
+      driftScreen.style.opacity = '0';
+
+      // Reset input screen
+      input.value = '';
+      input.style.height = 'auto';
+      inputScreen.style.display = '';
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          inputScreen.style.opacity = '';
+          inputScreen.classList.remove('hidden');
+          input.focus();
+        });
+      });
+    }
+  </script>
+</body>
+</html>
